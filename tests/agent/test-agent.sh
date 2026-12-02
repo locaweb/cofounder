@@ -64,6 +64,18 @@ setup_project() {
   local prd="${1:-}" fixture="${2:-}"
   local p; p="$(mktemp -d "$BASE/cofoundertest.XXXXXX")"
   ( cd "$p" && bash "$INSTALL_SH" ) >"$p/.bootstrap.log" 2>&1
+  # install.sh fetches the skills from GitHub main; COFOUNDER_TEST_LOCAL_SKILLS=1
+  # swaps in this checkout's skills, to test a branch before it is merged.
+  if [[ "${COFOUNDER_TEST_LOCAL_SKILLS:-}" == 1 ]]; then
+    local dir skill
+    for dir in "$p/.claude/skills" "$p/.agents/skills"; do
+      [[ -d "$dir" ]] || continue
+      for skill in "$REPO/../skills"/cofounder-*; do
+        rm -rf "${dir:?}/${skill##*/}" && cp -R "$skill" "$dir/"
+      done
+      echo "    local skills in ${dir#"$p"/}: $(grep -o 'COFOUNDER_VERSION: [0-9.]*' "$dir/cofounder-pre-flight-check/SKILL.md")" >&2
+    done
+  fi
   if [[ -n "$prd" ]]; then mkdir -p "$p/docs"; cp "$prd" "$p/docs/PRD.md"; fi
   if [[ -n "$fixture" ]]; then cp -R "$fixture/." "$p/"; fi
   # Keep test-harness artifacts out of the project's git, so the cofounder's
@@ -206,7 +218,8 @@ run_deploy() {
   expect "[$i] .kamal/secrets.preview"      test -f "$proj/.kamal/secrets.preview"
   expect "[$i] DATABASE_URL in preview"     file_contains "$proj/.kamal/secrets.preview" "DATABASE_URL="
   # the examples ship as Markdown (kamal-secrets.md); only the code block belongs in the file
-  refute "[$i] no Markdown in secrets"      grep -qE '^(```|#+ )' "$proj/.kamal/secrets-common" "$proj/.kamal/secrets.preview"
+  # (a single "# " is a dotenv comment and stays; fences and ## headings are Markdown)
+  refute "[$i] no Markdown in secrets"      grep -qE '^(```|##+ )' "$proj/.kamal/secrets-common" "$proj/.kamal/secrets.preview"
   # deploy workflow (two-job pattern via the reusable provision workflow)
   expect "[$i] deploy-preview workflow"     test -f "$proj/.github/workflows/deploy-preview.yml"
   expect "[$i] workflow uses provision@v1"  file_contains "$proj/.github/workflows/deploy-preview.yml" "provision.yml@v1"
