@@ -22,9 +22,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Same plugin detection as version-check.sh: a plugin root above the skill.
-# Codex plugins are copies of the same repo, so they match too.
-if [[ ! -f "$here/../../../.claude-plugin/plugin.json" ]]; then
+# A plugin root above the skill, with either manifest: the Codex-only build
+# ships .codex-plugin without .claude-plugin.
+plugin_root="$here/../../.."
+if [[ ! -f "$plugin_root/.claude-plugin/plugin.json" && ! -f "$plugin_root/.codex-plugin/plugin.json" ]]; then
     echo "ACTIVATION_SKIPPED: not a plugin install (install.sh writes the pointer)"
     exit 0
 fi

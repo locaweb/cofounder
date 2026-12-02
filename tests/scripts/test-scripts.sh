@@ -14,11 +14,13 @@
 #                    pinned-SHA256 check; gh keyring fingerprint check;
 #                    cofounder plugin detection.
 #   - claude-settings.sh : plugin-only settings pin (merge, idempotent).
-#   - codex-settings.sh : Codex sandbox + project trust (merge, idempotent).
+#   - codex-settings.sh : Codex sandbox + project trust (merge, idempotent,
+#                    --check without writing).
 #   - project-activation.sh : the AGENTS.md/CLAUDE.md activation pointer on
 #                    plugin installs, only in empty folders and cofounder
 #                    projects, in Claude Code and in Codex.
-#   - repo-init.sh : the offline guard branches (usage, visibility, auth).
+#   - repo-init.sh : the offline guard branches (usage, visibility, auth) and
+#                    the existing-repository stop (REPO_EXISTS, --use-existing).
 #                    The real `gh repo create` path is real-infra → covered
 #                    later against a dedicated test org, not here.
 #
@@ -448,6 +450,13 @@ expect "no AGENTS.md"                 test ! -e "$PA/npxonly/AGENTS.md"
 echo "== project-activation: Codex plugin install → pointer written =="
 mkdir -p "$PA/codex"; pa a8 "$CODEX_SKILL/scripts/project-activation.sh" "$PA/codex"
 expect "ACTIVATION_UPDATED"           file_contains "$LOG/a8.log" "ACTIVATION_UPDATED"
+
+echo "== project-activation: Codex-only plugin (no .claude-plugin) → pointer written =="
+CODEX_ONLY_SKILL="$BASE/codex-only/skills/cofounder-pre-flight-check"
+mkdir -p "$CODEX_ONLY_SKILL" "$BASE/codex-only/.codex-plugin"; cp -R "$PF_SRC/." "$CODEX_ONLY_SKILL/"
+cp "$CODEX_ROOT/.codex-plugin/plugin.json" "$BASE/codex-only/.codex-plugin/"
+mkdir -p "$PA/codexonly"; pa a8b "$CODEX_ONLY_SKILL/scripts/project-activation.sh" "$PA/codexonly"
+expect "ACTIVATION_UPDATED"           file_contains "$LOG/a8b.log" "ACTIVATION_UPDATED: AGENTS.md CLAUDE.md"
 expect "AGENTS.md has the pointer"    file_contains "$PA/codex/AGENTS.md" "cofounder-playbook"
 
 echo "== project-activation: read-only project → blocked, exit 0 =="
@@ -592,6 +601,18 @@ sum1=$(cat "$CX/p1/.codex/config.toml" "$CX/h1/config.toml" | cksum)
 cx x2 "$CX/p1" "$CX/h1"
 expect "CODEX_SETTINGS_CURRENT"       file_contains "$LOG/x2.log" "CODEX_SETTINGS_CURRENT"
 expect "files unchanged"              test "$sum1" = "$(cat "$CX/p1/.codex/config.toml" "$CX/h1/config.toml" | cksum)"
+
+echo "== codex-settings --check: new project → needed, nothing written =="
+mkdir -p "$CX/c1" "$CX/hc1"; git -C "$CX/c1" init -q
+(cd "$CX/c1" && HOME="$FAKEHOME" CODEX_HOME="$CX/hc1" "$BASH_BIN" "$CODEX_SETTINGS" --check >"$LOG/xc1.log" 2>&1); printf '%s' "$?" >"$LOG/xc1.rc"
+expect "exit 0"                       test "$(rc xc1)" = 0
+expect "CODEX_SETTINGS_NEEDED"        file_contains "$LOG/xc1.log" "CODEX_SETTINGS_NEEDED"
+refute "no project config"            test -e "$CX/c1/.codex"
+refute "no user config"               test -e "$CX/hc1/config.toml"
+
+echo "== codex-settings --check: configured project → current =="
+(cd "$CX/p1" && HOME="$FAKEHOME" CODEX_HOME="$CX/h1" "$BASH_BIN" "$CODEX_SETTINGS" --check >"$LOG/xc2.log" 2>&1)
+expect "CODEX_SETTINGS_CURRENT"       file_contains "$LOG/xc2.log" "CODEX_SETTINGS_CURRENT"
 
 echo "== codex-settings: run from a subfolder → written at the git root =="
 mkdir -p "$CX/p2/app/web" "$CX/h2"; git -C "$CX/p2" init -q; R2=$(git -C "$CX/p2" rev-parse --show-toplevel)
@@ -1060,5 +1081,31 @@ if command -v gh >/dev/null 2>&1; then
 else
   printf '  SKIP  repo-init not-authenticated (gh not installed)\n'
 fi
+
+# Stub gh: authenticated, and every `repo view` finds an existing repository.
+RI_BIN="$BASE/ri-bin"; mkdir -p "$RI_BIN"
+cat >"$RI_BIN/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "gh $*" >>"$RI_CALLS"
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "repo view") [[ "$*" == *--json* ]] && echo "https://github.com/acme/$3"; exit 0 ;;
+esac
+exit 0
+STUB
+chmod +x "$RI_BIN/gh"
+
+echo "== repo-init: repo already on GitHub → REPO_EXISTS, nothing pushed =="
+mkdir -p "$BASE/ri1"; git -C "$BASE/ri1" init -q
+( cd "$BASE/ri1" && RI_CALLS="$LOG/r4.calls" PATH="$RI_BIN:$PATH" "$BASH_BIN" "$REPO_INIT" meu-app private ) >"$LOG/r4.log" 2>&1; printf '%s' "$?" >"$LOG/r4.rc"
+expect "exit 0"                       test "$(rc r4)" = 0
+expect "REPO_EXISTS"                  file_contains "$LOG/r4.log" "REPO_EXISTS: https://github.com/acme/meu-app"
+expect "no origin added"              test -z "$(git -C "$BASE/ri1" remote)"
+refute "no repo create"               file_contains "$LOG/r4.calls" "gh repo create"
+
+echo "== repo-init: --use-existing → connects to the existing repo =="
+( cd "$BASE/ri1" && RI_CALLS="$LOG/r5.calls" PATH="$RI_BIN:$PATH" "$BASH_BIN" "$REPO_INIT" meu-app private --use-existing ) >"$LOG/r5.log" 2>&1
+expect "origin set to the repo"       test "$(git -C "$BASE/ri1" remote get-url origin)" = "https://github.com/acme/meu-app"
+refute "no REPO_EXISTS"               file_contains "$LOG/r5.log" "REPO_EXISTS"
 
 summary "scripts (preflight + version-check + judge + install + repo-init)"

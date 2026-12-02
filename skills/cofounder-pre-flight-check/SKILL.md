@@ -15,7 +15,7 @@ This is the first skill invoked at session start.
 
 ## Step 0 — Version Check
 
-<!-- COFOUNDER_VERSION: 0.29.1 -->
+<!-- COFOUNDER_VERSION: 0.29.2 -->
 
 The `COFOUNDER_VERSION` marker above contains the loaded version of the cofounder skills.
 
@@ -70,13 +70,23 @@ It only acts on Claude Code plugin installs (on a Codex plugin it prints `SETTIN
 
 ## Step 0c — Codex Settings (Codex only)
 
-Skip this step unless you are running in Codex (any install: plugin or `npx skills`). Codex opens a project read-only with no network until it is configured, and even its `workspace-write` sandbox blocks the writes outside the project that the cofounder's tools need (mise, Podman, the GitHub CLI, package caches). Run (resolve the path as in Step 0):
+Skip this step unless you are running in Codex (any install: plugin or `npx skills`). Codex opens a project read-only with no network until it is configured, and even its `workspace-write` sandbox blocks the writes outside the project that the cofounder's tools need (mise, Podman, the GitHub CLI, package caches). First check, without changing anything (resolve the path as in Step 0):
 
 ```bash
-bash <this-skill-dir>/scripts/codex-settings.sh
+bash <this-skill-dir>/scripts/codex-settings.sh --check
 ```
 
-It sets `sandbox_mode = "danger-full-access"` and `approval_policy = "on-request"` in the project's `.codex/config.toml` only when they are absent (keeping every other key), and marks the project trusted in the Codex home `config.toml` (without that, Codex ignores the project's `.codex/config.toml`). Both are keyed by the git root. It always exits `0` and prints one line:
+- **`CODEX_SETTINGS_CURRENT`** or **`CODEX_SETTINGS_SKIPPED: …`:** Proceed normally without mentioning it.
+- **`CODEX_SETTINGS_UNTRUSTED`:** Handle it as described below.
+- **`CODEX_SETTINGS_NEEDED`:** Tell the user in plain language what will change and why, and ask for their OK before running anything: the cofounder will let Codex run commands outside this folder in this project (needed to install the development tools and run the app), Codex will still ask before risky commands, and the project will be marked as trusted in Codex. If they agree, run:
+
+  ```bash
+  bash <this-skill-dir>/scripts/codex-settings.sh
+  ```
+
+  If they decline, change nothing, tell them Codex will ask for permission more often, and proceed.
+
+When run without `--check`, it sets `sandbox_mode = "danger-full-access"` and `approval_policy = "on-request"` in the project's `.codex/config.toml` only when they are absent (keeping every other key), and marks the project trusted in the Codex home `config.toml` (without that, Codex ignores the project's `.codex/config.toml`). Both are keyed by the git root. It always exits `0` and prints one line:
 
 - **`CODEX_SETTINGS_BLOCKED: …`:** The sandbox kept the file read-only and nothing was changed. Tell the user in one sentence that you need their approval once to configure the project so that the cofounder can install tools and run commands without asking every time, then run the same command again requesting escalated permissions (outside the sandbox). Handle that second run's line as below.
 - **`CODEX_SETTINGS_UPDATED: …`:** Tell the user the settings were saved and take effect in the next session: they should close Codex and open it again in this folder. Until then, commands that write outside the project need their approval. Proceed; do not stop the session for this.
