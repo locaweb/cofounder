@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.3
+
+Ajustes pedidos pela validação do diretório de plugins da Anthropic.
+
+- **Exemplos dos segredos do Kamal:** os arquivos `examples/.kamal/secrets-common`, `secrets.preview` e `secrets.production` passam para um único `examples/kamal-secrets.md`, com uma seção por arquivo. O diretório da Anthropic não aceita arquivos sem extensão. O agente continua gerando os mesmos `.kamal/secrets-*` no projeto, com o mesmo conteúdo.
+- **Segredos a partir do `.env`:** o deploy deixa de instalar o `python-dotenv` com `pip` para copiar um segredo do `.env` para o GitHub. Agora o próprio `gh secret set -f` lê a linha do `.env`. O valor continua sem aparecer no chat.
+
 ## 0.29.2
 
 Ajustes pedidos pela validação do diretório de plugins da OpenAI. O plugin do Codex passa a ser publicado na branch `codex` do `locaweb/cofounder-plugin`, só com o manifesto do Codex.
