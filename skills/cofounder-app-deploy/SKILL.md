@@ -29,7 +29,7 @@ And common to all environments:
 - A common secrets file: `.kamal/secrets-common`
 - A single `Dockerfile` at repo root
 
-See [references/workflows.md](references/workflows.md) for deploy and [references/teardown.md](references/teardown.md) for teardown workflow syntax. See the [examples/](examples/) folder for `.kamal/` (secrets) and `config/` (Kamal config) example files. The `.kamal/` and `config/` folders live at the repo root so the Kamal deploy job can access them.
+See [references/workflows.md](references/workflows.md) for deploy and [references/teardown.md](references/teardown.md) for teardown workflow syntax. See [examples/kamal-secrets.md](examples/kamal-secrets.md) for the `.kamal/` secrets files and the [examples/config/](examples/config/) folder for the Kamal config files. The `.kamal/` and `config/` folders live at the repo root so the Kamal deploy job can access them.
 
 ### How the deploy workflow works
 
@@ -203,7 +203,7 @@ If the app uses the [`supabase/postgres` recipe](references/postgres-recipe.md),
   mise x -- python -c "import secrets; print(secrets.token_urlsafe(32))"
   ```
 - Set `POSTGRES_PASSWORD` as a GitHub Secret using `gh secret set --body` with the generated password (the agent does this directly -- never ask the user to set generated passwords)
-- `DATABASE_URL` is **not** a separate GitHub Secret -- it is derived from `POSTGRES_PASSWORD` in the `.kamal/secrets` file (see [examples/](examples/) for the pattern)
+- `DATABASE_URL` is **not** a separate GitHub Secret -- it is derived from `POSTGRES_PASSWORD` in the `.kamal/secrets` file (see [examples/kamal-secrets.md](examples/kamal-secrets.md) for the pattern)
 - The default preview environment uses unsuffixed names: `POSTGRES_PASSWORD`
 - Additional environments use suffixed names matching the environment name: e.g., `POSTGRES_PASSWORD_PRODUCTION`
 
@@ -247,12 +247,11 @@ For secrets only the user knows (app API keys, SMTP credentials, etc.), check th
 **Reuse from `.env`:** If the secret exists in `.env` and the same value may apply to the deployed environment, set it directly — the value never appears in chat:
 
 ```bash
-# One-time setup (skip if already installed):
-mise x -- pip install -q python-dotenv
-
-# Set a secret from .env (value never appears in chat):
-mise x -- python -c "from dotenv import dotenv_values; import sys; print(dotenv_values('.env')[sys.argv[1]], end='')" SECRET_NAME | gh secret set SECRET_NAME
+# Set a secret from .env (value never appears in chat; gh parses the dotenv line itself):
+grep -E '^[[:space:]]*(export[[:space:]]+)?SECRET_NAME[[:space:]]*=' .env | gh secret set -f /dev/stdin
 ```
+
+If `gh` answers `no secrets found in file`, the name is not in `.env`: fall back to the GitHub UI below.
 
 **Fall back to GitHub UI:** If the secret is not in `.env`, or the deployed value should differ from the local one, give the user the GitHub secrets URL:
 
@@ -293,14 +292,14 @@ Read [examples/config/deploy.preview.yml](examples/config/deploy.preview.yml) (o
 
 #### 7c: Common secrets (`.kamal/secrets-common`)
 
-Read [examples/.kamal/secrets-common](examples/.kamal/secrets-common) and adapt it:
+Read the `.kamal/secrets-common` section of [examples/kamal-secrets.md](examples/kamal-secrets.md), write only its code block to `.kamal/secrets-common`, and adapt it:
 
 - **Keep** the `KAMAL_REGISTRY_PASSWORD` line — this is NOT a GitHub Secret; it comes from `secrets.GITHUB_TOKEN` in the workflow
 - **Add** one line per common secret identified in Step 5 (format: `SECRET_NAME=$SECRET_NAME`)
 
 #### 7d: Environment-specific secrets (`.kamal/secrets.{env}`)
 
-Read [examples/.kamal/secrets.preview](examples/.kamal/secrets.preview) (or [examples/.kamal/secrets.production](examples/.kamal/secrets.production) for non-preview) and adapt it:
+Read the `.kamal/secrets.preview` section of [examples/kamal-secrets.md](examples/kamal-secrets.md) (or the `.kamal/secrets.production` section for non-preview), write only its code block to `.kamal/secrets.{env}`, and adapt it:
 
 - **Add** one line per environment-specific secret identified in Step 5
 - **Preview** uses unsuffixed env var names: `POSTGRES_PASSWORD=$POSTGRES_PASSWORD`

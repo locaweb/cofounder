@@ -204,6 +204,9 @@ run_deploy() {
   expect "[$i] .kamal/secrets-common"       test -f "$proj/.kamal/secrets-common"
   expect "[$i] registry pwd in secrets"     file_contains "$proj/.kamal/secrets-common" "KAMAL_REGISTRY_PASSWORD"
   expect "[$i] .kamal/secrets.preview"      test -f "$proj/.kamal/secrets.preview"
+  expect "[$i] DATABASE_URL in preview"     file_contains "$proj/.kamal/secrets.preview" "DATABASE_URL="
+  # the examples ship as Markdown (kamal-secrets.md); only the code block belongs in the file
+  refute "[$i] no Markdown in secrets"      grep -qE '^(```|#+ )' "$proj/.kamal/secrets-common" "$proj/.kamal/secrets.preview"
   # deploy workflow (two-job pattern via the reusable provision workflow)
   expect "[$i] deploy-preview workflow"     test -f "$proj/.github/workflows/deploy-preview.yml"
   expect "[$i] workflow uses provision@v1"  file_contains "$proj/.github/workflows/deploy-preview.yml" "provision.yml@v1"
