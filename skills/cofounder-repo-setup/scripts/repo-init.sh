@@ -3,11 +3,21 @@ set -euo pipefail
 
 # Initialize a local git repo and create a matching remote on GitHub.
 #
-# Usage: bash repo-init.sh <repo-name> [visibility]
-#   repo-name  : Name for the GitHub repository (e.g. "my-web-app")
-#   visibility : "private" (default) or "public"
+# Usage: bash repo-init.sh <repo-name> [visibility] [--use-existing]
+#   repo-name      : Name for the GitHub repository (e.g. "my-web-app")
+#   visibility     : "private" (default) or "public"
+#   --use-existing : connect to and push into a repository that already exists
+#                    on GitHub; without it the script stops with REPO_EXISTS so
+#                    the agent can confirm with the user first
 
-REPO_NAME="${1:?Usage: repo-init.sh <repo-name> [private|public]}"
+USE_EXISTING=""
+args=()
+for a in "$@"; do
+  if [[ "$a" == "--use-existing" ]]; then USE_EXISTING=1; else args+=("$a"); fi
+done
+set -- "${args[@]+"${args[@]}"}"
+
+REPO_NAME="${1:?Usage: repo-init.sh <repo-name> [private|public] [--use-existing]}"
 VISIBILITY="${2:-private}"
 
 # Validate repository name: alphanumeric, hyphens, underscores, dots; must not
@@ -51,6 +61,11 @@ fi
 
 # Check if the repo already exists on GitHub
 if gh repo view "$REPO_NAME" &>/dev/null; then
+  if [[ -z "$USE_EXISTING" ]]; then
+    echo "REPO_EXISTS: $(gh repo view "$REPO_NAME" --json url --jq .url)"
+    echo "Nothing was pushed. Re-run with --use-existing to connect this folder to it."
+    exit 0
+  fi
   echo "Repository '$REPO_NAME' already exists on GitHub."
   REMOTE_URL="$(gh repo view "$REPO_NAME" --json url --jq .url)"
   echo "Adding existing remote as origin: $REMOTE_URL"

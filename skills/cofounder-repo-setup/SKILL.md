@@ -86,12 +86,22 @@ directory (not your current working directory) and run it with bash:
 bash <this-skill-dir>/scripts/repo-init.sh <repo-name> [private|public]
 ```
 
+Before running it, confirm with the user the name and visibility you will use.
+
 The script will:
 1. Initialize a local git repo if `.git/` does not exist
 2. Create an initial empty commit if the repo has no commits
 3. Skip remote creation if `origin` is already configured locally
-4. If the repo already exists on GitHub, add it as `origin` and push
+4. If the repo already exists on GitHub, stop without pushing and print `REPO_EXISTS: <url>`
 5. Otherwise, create the GitHub repository with the given name and visibility (default: `private`), add it as `origin`, and push
+
+**On `REPO_EXISTS`:** tell the user that a repository with that name already exists on their GitHub account (show the URL) and ask whether this folder should be connected to it, which pulls its history and pushes this folder's commits into it. If they confirm, run the script again with `--use-existing`:
+
+```bash
+bash <this-skill-dir>/scripts/repo-init.sh <repo-name> [private|public] --use-existing
+```
+
+If they decline, ask for a different repository name and run the script again with it.
 
 ### Manual Steps
 

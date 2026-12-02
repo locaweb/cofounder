@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.29.2
+
+Ajustes pedidos pela validação do diretório de plugins da OpenAI. O plugin do Codex passa a ser publicado na branch `codex` do `locaweb/cofounder-plugin`, só com o manifesto do Codex.
+
+- **Codex:** antes de liberar o sandbox, o pre-flight verifica sem gravar nada (`codex-settings.sh --check`), explica ao usuário o que muda e só aplica a configuração depois do OK dele. Se ele recusar, nada é alterado.
+- **Repositório no GitHub:** quando já existe um repositório com o mesmo nome, o `repo-init.sh` para com `REPO_EXISTS` e não faz push. O agente pergunta se a pasta deve ser ligada a ele e só então roda de novo com `--use-existing`. Criar um repositório novo continua igual, e o agente confirma nome e visibilidade antes.
+
+### Só para o plugin
+
+- A ativação automática por projeto (etapa 0d) reconhece também o plugin que tem só o manifesto do Codex.
+
 ## 0.29.1
 
 ### Por que a versão pulou da 0.26 para a 0.29

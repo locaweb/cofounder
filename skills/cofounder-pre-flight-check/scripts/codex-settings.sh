@@ -21,7 +21,13 @@
 #   CODEX_SETTINGS_BLOCKED: <file>    (not writable from the sandbox; nothing changed)
 #   CODEX_SETTINGS_UNTRUSTED          (the user marked the project untrusted; nothing changed)
 #   CODEX_SETTINGS_SKIPPED: <reason>
+#
+# With --check it writes nothing and prints CODEX_SETTINGS_NEEDED instead of
+# applying the change, so the agent can ask the user before running it.
 set -uo pipefail
+
+check_only=""
+[[ "${1:-}" == "--check" ]] && check_only=1
 
 if [[ "$PWD" == "$HOME" ]]; then
     echo "CODEX_SETTINGS_SKIPPED: in the home directory"
@@ -106,6 +112,11 @@ has_top_key approval_policy || add+='approval_policy = "on-request"'$'\n'
 
 if [[ -z "$add" && "$trust" == "trusted" ]]; then
     echo "CODEX_SETTINGS_CURRENT"
+    exit 0
+fi
+
+if [[ -n "$check_only" ]]; then
+    echo "CODEX_SETTINGS_NEEDED"
     exit 0
 fi
 
